@@ -1,6 +1,6 @@
 {
   "name": "@wbd/omd-schema-component",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OMD JSON schema for component now.yaml files",
   "main": "OmdComponent.json",
   "files": [

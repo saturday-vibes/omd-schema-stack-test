@@ -1,2 +1,2 @@
 # Placeholder sample. It validates against the (empty) schema in this package.
-schema_version: v0.1.0 # must equal the version of this package, prefixed with v
+schema_version: v0.2.0 # must equal the version of this package, prefixed with v
