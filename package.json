@@ -1,0 +1,9 @@
+{
+  "name": "omd-schema-tooling",
+  "private": true,
+  "description": "Dev tooling for the schema packages in component/ and service/. Pins the tools the PR checks use.",
+  "devDependencies": {
+    "ajv-cli": "^5.0.0",
+    "ajv-errors": "^3.0.0"
+  }
+}

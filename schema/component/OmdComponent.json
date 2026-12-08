@@ -1,0 +1,6 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "title": "OMD Schema - Component",
+  "description": "Placeholder. The real component schema versions arrive with the backfill.",
+  "type": "object"
+}

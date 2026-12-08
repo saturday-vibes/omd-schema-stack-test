@@ -1,0 +1,19 @@
+{
+  "name": "@wbd/omd-schema-component",
+  "version": "0.0.0",
+  "description": "OMD JSON schema for component now.yaml files",
+  "main": "OmdComponent.json",
+  "files": [
+    "OmdComponent.json",
+    "sample/now.yaml"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wbd-streaming/omd-schema.git",
+    "directory": "schema/component"
+  },
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://discovery.jfrog.io/artifactory/api/npm/wbd-npm/"
+  }
+}

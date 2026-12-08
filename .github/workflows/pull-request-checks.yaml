@@ -1,0 +1,76 @@
+# Checks for the schema packages in schema/component/ and schema/service/.
+# Nothing here publishes or tags.
+name: pull-request-checks
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pull-request-title-check:
+    name: PR Title Check
+    runs-on: ubuntu-latest
+    steps:
+      # The PR title becomes the line in the generated release notes.
+      - uses: Slashgear/action-check-pr-title@76166c63ec0b25cdbe693e5e972e83ca186313fb # v6.0.0
+        with:
+          regexp: '^(feat|fix|chore|docs|ci|refactor|test|perf|build|style|revert)(\(.*\))?(!)?:'
+          helpMessage: 'PR title must follow conventional commits: type(scope): description. Example: feat(CEA-12345): add new feature'
+
+  release-check:
+    name: Release Check
+    if: github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Get node version
+        id: nvm
+        run: echo "NODE_VERSION=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.nvm.outputs.NODE_VERSION }}
+      - run: npm ci --ignore-scripts
+      # See the script for what is checked.
+      - name: Check what this PR releases
+        run: .github/scripts/release-check.sh "origin/${{ github.base_ref }}"
+      - name: Package contents
+        if: ${{ !cancelled() }}
+        run: |
+          for kind in component service; do
+            (cd "schema/$kind" && npm pack --dry-run)
+          done
+      - name: Comment on the PR
+        if: always() && hashFiles('release-check.md') != ''
+        # A read-only token (PRs from forks) can't comment; the checks still decide the result.
+        continue-on-error: true
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: schema-release-check
+          path: release-check.md
+
+  # The one check to require on main. A skipped Release Check (title edits) counts as passing.
+  pr-ready:
+    name: PR Ready
+    if: always()
+    needs:
+      - pull-request-title-check
+      - release-check
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a required job did not succeed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+      - run: echo 'PR is ready to merge'
