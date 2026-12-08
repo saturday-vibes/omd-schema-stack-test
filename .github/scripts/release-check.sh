@@ -4,7 +4,7 @@
 # Usage: release-check.sh <base-ref>     e.g. release-check.sh origin/main
 #
 # For each package:
-#   1. the schema must compile and its sample must validate against it
+#   1. the schema must compile
 #   2. the sample's schema_version must be v<package version>
 #   3. if anything in the package directory changed, the version must be a plain X.Y.Z
 #      and higher than the one on the base branch
@@ -32,11 +32,10 @@ for kind in component service; do
   ajv_args=(-s "$schema" -c ajv-errors --all-errors --strict=false)
   errors=()
 
-  # 1. A schema that doesn't compile can't validate anything, so report only that.
+  # 1. The schema must compile. Samples are templates with placeholders such as
+  #    `name: <service_name>`, so they are not validated against the schema.
   if ! out=$(npx --no-install ajv compile "${ajv_args[@]}" 2>&1); then
     errors+=("$schema does not compile: $(tail -1 <<< "$out")")
-  elif ! out=$(npx --no-install ajv validate "${ajv_args[@]}" -d "$sample" 2>&1); then
-    errors+=("$sample does not validate against $schema: $(head -3 <<< "$out" | tr '\n' ' ')")
   fi
 
   # 2. The sample must declare the version this package releases.
