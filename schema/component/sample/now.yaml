@@ -2,7 +2,7 @@ omd_service: <service_name> # mandatory - same as service name at root level
 
 omd_component:
   name: <component name> # mandatory -  this is the name of an individual microservice, shared library, or other platform element
-  omd_type: <omd_type> # mandatory - must be - microservice, platform, library, sdk, front-end, infra, client-app, dashboard
+  omd_type: <omd_type> # mandatory - must be - microservice, platform, library, sdk, front-end, infra, client-app, dashboard, microservice-serverless
   description: <description> # mandatory
   omd_compliance: <compilance> # mandatory - list of allowed values - gdpr, ccpa, sox, none
   omd_cell: <cell> # mandatory - for the time being - omd_cell should match omd_service
@@ -21,9 +21,9 @@ omd_jira_project:
   name: <Jira Project Name> # mandatory
   jira_board: <Link to Jira Board> # mandatory
 
-omd_schema_version: v1.1.2 # mandatory
+omd_schema_version: v1.1.3 # mandatory
 
 # Used for tracking the repository in WBD inventory. Do not remove or alter the content.
 inventory_id: 980162270ee0cf69c2e3a0a0a87dd93d-e8e885e0931c2c609d3059f840c02b70
 
-schema_version: v1.1.2 # must equal the version of this package, prefixed with v
+schema_version: v1.1.3 # must equal the version of this package, prefixed with v
