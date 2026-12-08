@@ -8,14 +8,22 @@ omd_component:
   omd_cell: <cell> #For the time being - omd_cell should match omd_service
   subdivision_strategy: <subdivision strategy> #list of allowed value - product, product-market, global, global-market
   omd_sdm_owner_email: <email of WBD SDM/Director that owns the omd_component>
-
+  omd_team: <JIRA team name> #The name of the team, same as it is in JIRA
+  omd_paths: #A sub-field of omd_component - this is an optional field, and is not needed to be set by all teams
+    src:
+      - component/src
+    infra:
+      - infra/component
+    docs:
+      - docs/component
+      
 omd_jira_project:
   name: <Jira Project Name>
-  jira_board: <Link to Jira Project>
+  jira_board: <Link to Jira Board>
 
-omd_schema_version: v1.0.0
+omd_schema_version: v1.1.0
 
 # Used for tracking the repository in WBD inventory. Do not remove or alter the content.
 inventory_id: 980162270ee0cf69c2e3a0a0a87dd93d-e8e885e0931c2c609d3059f840c02b70
 
-schema_version: v1.0.0 # must equal the version of this package, prefixed with v
+schema_version: v1.1.0 # must equal the version of this package, prefixed with v
