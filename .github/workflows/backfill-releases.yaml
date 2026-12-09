@@ -1,26 +1,13 @@
 # One-off: tags, releases and npm packages for every schema version already on main.
 # Manual only. Delete this file and .github/scripts/backfill.sh once the backfill is verified.
-# What it does and how to run it: see the header of .github/scripts/backfill.sh.
+# How it finds the versions: see the header of .github/scripts/backfill.sh.
 name: backfill-releases
 
 on:
   workflow_dispatch:
     inputs:
-      kind:
-        description: Which package
-        type: choice
-        options: [all, component, service]
-        default: all
-      from_version:
-        description: First version to handle (inclusive). Empty = from the first.
-        type: string
-        default: ''
-      to_version:
-        description: Last version to handle (inclusive). Empty = up to the newest. Same as from_version = just that version.
-        type: string
-        default: ''
       dry_run:
-        description: Only report what would happen (runs `npm publish --dry-run`)
+        description: Only print what would happen
         type: boolean
         default: true
       registry:
@@ -66,9 +53,6 @@ jobs:
         env:
           REGISTRY: ${{ inputs.registry == 'local' && 'http://localhost:4873/' || inputs.registry }}
           DRY_RUN: ${{ inputs.dry_run }}
-          KIND: ${{ inputs.kind }}
-          FROM: ${{ inputs.from_version }}
-          TO: ${{ inputs.to_version }}
           GH_TOKEN: ${{ github.token }}
           # Token for a real registry. How the production run authenticates is still to be decided.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
