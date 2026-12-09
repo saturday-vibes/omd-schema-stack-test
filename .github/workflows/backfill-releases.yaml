@@ -1,0 +1,75 @@
+# One-off: tags, releases and npm packages for every schema version already on main.
+# Manual only. Delete this file and .github/scripts/backfill.sh once the backfill is verified.
+# What it does and how to run it: see the header of .github/scripts/backfill.sh.
+name: backfill-releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Which package
+        type: choice
+        options: [all, component, service]
+        default: all
+      from_version:
+        description: First version to handle (inclusive). Empty = from the first.
+        type: string
+        default: ''
+      to_version:
+        description: Last version to handle (inclusive). Empty = up to the newest. Same as from_version = just that version.
+        type: string
+        default: ''
+      dry_run:
+        description: Only report what would happen (runs `npm publish --dry-run`)
+        type: boolean
+        default: true
+      registry:
+        description: npm registry to publish to. `local` starts a throwaway registry inside this job.
+        type: string
+        default: local
+
+concurrency:
+  group: backfill-releases
+  cancel-in-progress: false
+
+permissions:
+  contents: write # tags and releases
+
+jobs:
+  backfill:
+    name: Backfill
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history and all tags: versions are found in main's history
+      - name: Get node version
+        id: nvm
+        run: echo "NODE_VERSION=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.nvm.outputs.NODE_VERSION }}
+      - name: Start a throwaway npm registry
+        if: inputs.registry == 'local'
+        run: |
+          cat > "$RUNNER_TEMP/verdaccio.yaml" <<'EOF'
+          storage: ./storage
+          packages:
+            '@*/*': { access: $all, publish: $all }
+            '**': { access: $all, publish: $all }
+          EOF
+          nohup npx --yes verdaccio@5 --config "$RUNNER_TEMP/verdaccio.yaml" --listen 4873 > "$RUNNER_TEMP/verdaccio.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4873/-/ping && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/verdaccio.log"; exit 1
+      - name: Backfill
+        env:
+          REGISTRY: ${{ inputs.registry == 'local' && 'http://localhost:4873/' || inputs.registry }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          KIND: ${{ inputs.kind }}
+          FROM: ${{ inputs.from_version }}
+          TO: ${{ inputs.to_version }}
+          GH_TOKEN: ${{ github.token }}
+          # Token for a real registry. How the production run authenticates is still to be decided.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: .github/scripts/backfill.sh
