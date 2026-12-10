@@ -1,6 +1,6 @@
 {
   "name": "@wbd/omd-schema-service",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "OMD JSON schema for service now.yaml files",
   "main": "OmdService.json",
   "files": [
