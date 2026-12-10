@@ -1,0 +1,75 @@
+# Releases the schema versions that are on main: for each package whose current version has no
+# release yet, publish it to npm and create a GitHub release (which creates the tag on the commit
+# that introduced the version) with the schema attached. Manual for now. Safe to rerun: a version that is already released is skipped.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print what would happen
+        type: boolean
+        default: true
+      registry:
+        description: >-
+          npm registry to publish to. Empty = the one in each package.json (publishConfig).
+          `local` starts a throwaway registry inside this job, so nothing reaches JFrog.
+        type: string
+        default: ''
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # tags and releases
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags are needed to find the previous release
+      - id: nvm
+        run: echo "NODE_VERSION=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.nvm.outputs.NODE_VERSION }}
+      - name: Start a throwaway npm registry
+        if: inputs.registry == 'local'
+        run: |
+          printf "storage: ./storage\npackages:\n  '**': { access: \$all, publish: \$all }\n" > "$RUNNER_TEMP/verdaccio.yaml"
+          nohup npx --yes verdaccio@5 --config "$RUNNER_TEMP/verdaccio.yaml" --listen 4873 > "$RUNNER_TEMP/verdaccio.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4873/-/ping && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/verdaccio.log"; exit 1
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          # How this authenticates to JFrog is still to be decided (see the README).
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || 'anonymous' }}
+          REGISTRY: ${{ inputs.registry == 'local' && 'http://localhost:4873/' || inputs.registry }}
+        run: |
+          run() { if [ "$DRY_RUN" = true ]; then echo "   [dry run] $*"; else "$@"; fi; }
+          npm_() { npm ${REGISTRY:+--registry "$REGISTRY"} "$@"; }  # the flag beats publishConfig
+          [ -z "$REGISTRY" ] || echo "//${REGISTRY#*://}:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+
+          for kind in component service; do
+            dir=schema/$kind
+            name=$(jq -r .name $dir/package.json); version=$(jq -r .version $dir/package.json)
+            file=$(jq -r .main $dir/package.json); tag=$kind-v$version
+            echo "== $tag"
+            [ "$version" != 0.0.0 ] || { echo "   placeholder, nothing to release"; continue; }
+            gh release view "$tag" >/dev/null 2>&1 && { echo "   already released"; continue; }
+
+            prev=$(git tag -l "$kind-v*" --sort=-v:refname | head -1)
+            # the commit that introduced this version, not whatever main is at now
+            sha=$(git log --first-parent --format=%H -S"\"version\": \"$version\"" -- "$dir/package.json" | tail -1)
+            npm_ view "$name@$version" version >/dev/null 2>&1 || run npm_ publish "./$dir"
+            # The release creates the tag (through the API) on that commit.
+            notes=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq '.[0].body // empty' || true)
+            [ -z "$prev" ] || notes+=$'\n\n'"Changes since $prev: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$tag"
+            run gh release create "$tag" "$dir/$file" --target "$sha" --title "$kind $version" --notes "$notes" --latest=false
+          done
