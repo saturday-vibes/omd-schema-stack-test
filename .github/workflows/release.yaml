@@ -65,7 +65,9 @@ jobs:
             gh release view "$tag" >/dev/null 2>&1 && { echo "   already released"; continue; }
 
             prev=$(git tag -l "$kind-v*" --sort=-v:refname | head -1)
+            # the commit that introduced this version, not whatever main is at now
+            sha=$(git log --first-parent --format=%H -S"\"version\": \"$version\"" -- "$dir/package.json" | tail -1)
             npm_ view "$name@$version" version >/dev/null 2>&1 || run npm_ publish "./$dir"
-            git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { run git tag "$tag"; run git push -q origin "refs/tags/$tag"; }
+            git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { run git tag "$tag" "$sha"; run git push -q origin "refs/tags/$tag"; }
             run gh release create "$tag" "$dir/$file" --title "$kind $version" --generate-notes ${prev:+--notes-start-tag "$prev"} --verify-tag --latest=false
           done
